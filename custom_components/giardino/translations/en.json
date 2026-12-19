@@ -2,32 +2,40 @@
   "config": {
     "step": {
       "user": {
-        "title": "Giardino",
+        "title": "Water & Garden Control",
         "description": "First zone and general settings. More zones and schedules via Configure.",
         "data": {
           "name": "First zone name",
           "valve": "Valve",
           "notify_service": "Notify service (empty = none)",
           "battery_entity": "Timer battery sensor (optional)",
-          "flow_lpm": "Flow rate (L/min, 0 = unknown)"
+          "flow_lpm": "Flow rate (L/min, 0 = unknown)",
+          "irrigation": "Irrigation module",
+          "home_water": "Home water module"
         }
       }
     },
     "abort": {
       "single_instance_allowed": "Giardino is already configured."
+    },
+    "error": {
+      "module_required": "Enable at least one module",
+      "irrigation_zone_required": "Irrigation requires a zone name and valve"
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Giardino",
+        "title": "Water & Garden Control",
         "menu_options": {
           "add_zone": "Add zone",
           "remove_zone": "Remove zone",
           "add_schedule": "Add schedule",
           "remove_schedule": "Remove schedule",
           "general": "General settings",
-          "edit_zone": "Edit zone"
+          "edit_zone": "Edit zone",
+          "modules": "Configure modules",
+          "home_water": "Configure home water"
         }
       },
       "add_zone": {
@@ -108,7 +116,29 @@
           "valve": "Valve",
           "flow_lpm": "Flow rate (L/min, 0 = unknown)"
         }
+      },
+      "modules": {
+        "title": "Modules",
+        "data": {
+          "irrigation": "Irrigation module",
+          "home_water": "Home water module"
+        }
+      },
+      "home_water": {
+        "title": "Home water",
+        "description": "Optional sensors; notifications stay empty until configured.",
+        "data": {
+          "salt_entity": "Softener salt level",
+          "house_consumption_entity": "House water consumption/flow",
+          "garden_consumption_entity": "Garden water consumption/flow",
+          "pump_entity": "Pump",
+          "pump_power_entity": "Pump power",
+          "notify_service": "Notification service (empty = none)"
+        }
       }
+    },
+    "error": {
+      "module_required": "Enable at least one module"
     }
   },
   "services": {

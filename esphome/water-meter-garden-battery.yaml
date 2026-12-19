@@ -1,0 +1,132 @@
+# Water & Garden Control — contatore acqua giardino a batteria (ESP32-S3 + ULP)
+#
+# Per un contatore divisionale a impulsi dove NON c'e' corrente (es.
+# diramazione irrigazione esterna). Il coprocessore ULP conta gli impulsi
+# mentre la CPU dorme (componente esp32_ulp, ESPHome >= 2026.11): con
+# pulse_counter/pulse_meter + deep sleep "normale" gli impulsi durante il
+# boot si perderebbero.
+#
+# Comportamento: risveglio ogni PULSES_PER_WAKE impulsi (default 1000 =
+# 1 m3 a 1 L/impulso, vedi ulp/garden-pulse-counter.c) per pubblicare il
+# totale, piu' heartbeat a timer (default 24 h) anche senza consumo.
+# Niente portata istantanea, per scelta: svegliare la CPU a ogni impulso
+# o tenerla sveglia durante l'irrigazione scarica la batteria in settimane.
+#
+# L'autonomia la decide la SCHEDA (regolatore, LED, bridge USB), non il chip:
+# una dev board economica puo' consumare mA anche in sleep. Misura la
+# corrente di sleep reale sul banco prima di chiudere la scatola IP65.
+# L'ESP32 classico NON e' supportato da esp32_ulp (servono S2/S3 o LP core).
+#
+# BOZZA da compilare e provare sul banco: scheda, pin RTC e divisore
+# batteria da confermare con l'hardware scelto. Guida: README.md.
+
+substitutions:
+  device_name: "water-meter-garden"
+  friendly_name: "Water meter garden"
+  board: esp32-s3-devkitc-1    # <-- sostituisci con la scheda low-power scelta
+  liters_per_pulse: "1"        # da scheda tecnica del contatore giardino
+  heartbeat: 24h               # risveglio timer anche senza consumo
+  awake_duration: 30s          # tempo massimo sveglio a ogni risveglio
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+
+esp32:
+  variant: esp32s3
+  board: ${board}
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  # Niente fallback AP: a batteria un AP sempre acceso scarica tutto.
+  fast_connect: true
+
+esp32_ulp:
+  id: ulp_garden
+  sources:
+    - ulp/garden-pulse-counter.c
+  wakeup_period: 50ms
+
+deep_sleep:
+  id: deep_sleep_control
+  run_duration: ${awake_duration}
+  sleep_duration: ${heartbeat}
+
+globals:
+  # Copia in flash del totale ULP: sopravvive a cambio batteria.
+  # Il quadrante meccanico resta la verita' per riallineare dopo un cambio.
+  - id: saved_pulses
+    type: long
+    restore_value: true
+    initial_value: "0"
+
+sensor:
+  # Totale cumulativo litri: sensore da collegare in Water & Garden Control
+  # ("Sensore consumo giardino"). Si aggiorna a blocchi a ogni risveglio:
+  # la portata derivata e' quindi una media grossolana, ed e' per questo
+  # che il controllo perdite di Water & Garden Control guarda solo la casa.
+  - platform: template
+    name: "Garden water total liters"
+    id: garden_total_liters
+    unit_of_measurement: "L"
+    icon: mdi:water
+    accuracy_decimals: 0
+    device_class: water
+    state_class: total_increasing
+    update_interval: 5s
+    lambda: |-
+      long ulp = (long) ulp_total_pulses;
+      if (ulp > id(saved_pulses)) id(saved_pulses) = ulp;
+      return id(saved_pulses) * ${liters_per_pulse};
+
+  - platform: template
+    name: "Garden water total"
+    id: garden_total_m3
+    unit_of_measurement: "m³"
+    icon: mdi:counter
+    accuracy_decimals: 3
+    device_class: water
+    state_class: total_increasing
+    update_interval: 5s
+    lambda: 'return id(garden_total_liters).state / 1000.0;'
+
+  - platform: wifi_signal
+    name: "WiFi signal"
+    update_interval: 5s
+    entity_category: diagnostic
+
+  # Tensione batteria: pin ADC e divisore da definire sulla scheda scelta.
+  # Decommenta e tara il moltiplicatore sul divisore reale (misura con
+  # multimetro); un valore inventato qui = percentuale batteria inventata.
+  # - platform: adc
+  #   pin: GPIO1
+  #   name: "Garden battery voltage"
+  #   unit_of_measurement: "V"
+  #   accuracy_decimals: 2
+  #   device_class: voltage
+  #   entity_category: diagnostic
+  #   attenuation: 12db
+  #   update_interval: 5s
+  #   filters:
+  #     - multiply: 2.0   # esempio divisore 1:1, da verificare
+
+binary_sensor:
+  # "Ha contato impulsi dall'ultimo risveglio": diagnostica, non portata.
+  - platform: template
+    name: "Garden pulses pending"
+    device_class: running
+    entity_category: diagnostic
+    lambda: 'return ((long) ulp_pulses_to_send) > 0;'

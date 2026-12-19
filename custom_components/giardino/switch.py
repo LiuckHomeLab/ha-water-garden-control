@@ -17,7 +17,10 @@ from .entity import GiardinoEntity
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    engine: GiardinoEngine = hass.data[DOMAIN][entry.entry_id]
+    runtime = hass.data[DOMAIN][entry.entry_id]
+    engine: GiardinoEngine | None = runtime.irrigation
+    if engine is None:
+        return
     async_add_entities([MasterSwitch(engine)])
 
 

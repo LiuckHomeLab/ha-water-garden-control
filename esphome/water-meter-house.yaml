@@ -1,0 +1,161 @@
+# Water & Garden Control — contatore acqua a impulsi, nodo alimentato da rete
+# (tipicamente il contatore "casa"; lo stesso template va bene per qualsiasi
+# contatore divisionale con uscita reed/impulsi dove c'e' corrente).
+#
+# Template generico e configurabile: adatta le `substitutions`.
+# Nessun valore personale, nessun segreto nel file (secrets.example.yaml).
+# Guida completa: README.md in questa cartella.
+#
+# Cablaggio reed (contatto pulito, nessuna polarita', nessuna alimentazione
+# al contatore): un filo a GND, l'altro al pin impulsi (pull-up interno).
+# Uscita elettronica a impulsi (open collector): verifica tensione/livelli
+# sulla scheda tecnica prima di collegarla a un GPIO (max 3,3 V).
+
+substitutions:
+  device_name: "water-meter-house"
+  friendly_name: "Water meter house"
+  board: esp32dev
+  pulse_pin: GPIO27
+  liters_per_pulse: "1"        # da scheda tecnica (tipico 1, oppure 0.5 / 10)
+  debounce: 50ms               # anti-rimbalzo reed: alza se conti doppi
+  flow_timeout: 2min           # portata a zero dopo questo tempo senza impulsi
+  max_flow_lpm: "100"          # clamp portata L/min (oltre = disturbo)
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+
+esp32:
+  board: ${board}
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "${friendly_name} Fallback"
+    password: !secret ap_password
+
+captive_portal:
+
+globals:
+  # Impulsi totali persistenti in flash: sopravvivono a riavvii.
+  # Limite onesto: gli impulsi durante un blackout si perdono; il quadrante
+  # meccanico del contatore resta la verita' per riallineare l'offset.
+  - id: total_pulses
+    type: long
+    restore_value: true
+    initial_value: "0"
+
+number:
+  # Lettura iniziale del quadrante del contatore divisionale (m3), di solito 0.
+  # NON e' la lettura del contatore del gestore, a meno che questo nodo non
+  # misuri davvero tutto cio' che passa dal contatore del gestore.
+  - platform: template
+    name: "Meter offset"
+    id: meter_offset_m3
+    unit_of_measurement: "m³"
+    icon: mdi:counter
+    min_value: 0
+    max_value: 100000
+    step: 0.001
+    mode: box
+    optimistic: true
+    restore_value: true
+    initial_value: 0
+    entity_category: config
+
+sensor:
+  # Portata istantanea. pulse_meter conta impulsi/minuto:
+  # x litri/impulso = L/min (unita' accettata da Water & Garden Control).
+  - platform: pulse_meter
+    pin:
+      number: ${pulse_pin}
+      mode:
+        input: true
+        pullup: true
+      inverted: true
+    name: "Water flow"
+    id: water_flow
+    unit_of_measurement: "L/min"
+    icon: mdi:water-pump
+    accuracy_decimals: 1
+    device_class: volume_flow_rate
+    state_class: measurement
+    internal_filter: ${debounce}
+    internal_filter_mode: PULSE
+    timeout: ${flow_timeout}
+    filters:
+      - multiply: ${liters_per_pulse}
+      - clamp:
+          max_value: ${max_flow_lpm}
+    total:
+      # Totale di sessione (riparte da 0 a ogni boot), interno: alimenta
+      # il contatore persistente qui sotto accumulando le differenze.
+      id: session_pulses
+      internal: true
+      on_value:
+        then:
+          - lambda: |-
+              static long last = 0;
+              long now = (long) x;
+              if (now >= last) {
+                id(total_pulses) += (now - last);
+              }
+              last = now;
+
+  # Totale cumulativo in litri: sensore consigliato da collegare in
+  # Water & Garden Control ("Sensore consumo casa"): la portata viene derivata.
+  - platform: template
+    name: "Water total liters"
+    id: water_total_liters
+    unit_of_measurement: "L"
+    icon: mdi:water
+    accuracy_decimals: 0
+    device_class: water
+    state_class: total_increasing
+    update_interval: 10s
+    lambda: 'return id(total_pulses) * ${liters_per_pulse};'
+
+  # Totale cumulativo in m3 (offset quadrante incluso): dashboard Energia.
+  - platform: template
+    name: "Water total"
+    id: water_total_m3
+    unit_of_measurement: "m³"
+    icon: mdi:counter
+    accuracy_decimals: 3
+    device_class: water
+    state_class: total_increasing
+    update_interval: 10s
+    lambda: 'return id(meter_offset_m3).state + id(total_pulses) * ${liters_per_pulse} / 1000.0;'
+
+  - platform: wifi_signal
+    name: "WiFi signal"
+    update_interval: 60s
+    entity_category: diagnostic
+
+binary_sensor:
+  - platform: template
+    name: "Water flowing"
+    device_class: running
+    icon: mdi:water-sync
+    lambda: |-
+      float flow = id(water_flow).state;
+      if (isnan(flow)) return {};
+      return flow > 0.05;
+
+button:
+  - platform: restart
+    name: "Restart"
+    entity_category: diagnostic

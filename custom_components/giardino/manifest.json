@@ -1,6 +1,6 @@
 {
   "domain": "giardino",
-  "name": "Giardino",
+  "name": "Water & Garden Control",
   "after_dependencies": [
     "frontend",
     "http"
@@ -9,9 +9,9 @@
     "@LiuckHomeLab"
   ],
   "config_flow": true,
-  "documentation": "https://github.com/LiuckHomeLab/ha-garden-irrigation",
+  "documentation": "https://github.com/LiuckHomeLab/ha-water-garden-control",
   "integration_type": "hub",
   "iot_class": "local_push",
-  "issue_tracker": "https://github.com/LiuckHomeLab/ha-garden-irrigation/issues",
-  "version": "0.1.9"
+  "issue_tracker": "https://github.com/LiuckHomeLab/ha-water-garden-control/issues",
+  "version": "0.2.0"
 }

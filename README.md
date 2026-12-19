@@ -1,7 +1,22 @@
-# Giardino
+# Water & Garden Control
 
-Centralina di irrigazione per Home Assistant: zone e orari variabili,
-configurati interamente da interfaccia, senza package YAML.
+App modulare per Home Assistant: **Irrigazione** e **Acqua casa**
+attivabili separatamente, configurate da interfaccia, senza package YAML.
+
+> Compatibilità: il dominio resta `giardino`; entry, entity_id, unique_id,
+> servizi `giardino.*` e card `custom:giardino-card` esistenti non cambiano.
+> Una configurazione Giardino viene migrata a Irrigazione attiva e
+> Acqua casa spenta, senza perdere zone, orari o opzioni.
+
+## Moduli
+
+- **Irrigazione**: zone/orari, salto pioggia, bilancio idrico, litri
+  stimati, anomalia portata e sicurezze.
+- **Acqua casa**: livello sale addolcitore, portata/consumo casa e
+  giardino, possibile perdita, flusso notturno, pompa lunga/frequente/
+  offline. Sensori e notifiche opzionali, nessun default personale.
+- Template ESPHome in [`esphome/`](esphome/README.md): sale, contatore
+  casa, contatore giardino a batteria e nodo combinato.
 
 ![Card Giardino](docs/images/card-giardino.png)
 <!-- TODO prima della release: screenshot reale della card in docs/images/card-giardino.png -->
@@ -70,7 +85,7 @@ configurati interamente da interfaccia, senza package YAML.
   una valvola viene chiusa a mano o va offline (90 secondi di grazia dopo
   l'apertura), chiusura di valvole riaperte durante la pausa, timeout pausa
   (predefinito 60 minuti, 0 = nessuno) con annullamento del ciclo.
-- Card Lovelace incluse: `custom:giardino-card` (con sezione
+- Card Lovelace incluse: `custom:water-garden-control-card` (alias legacy `custom:giardino-card`) (con sezione
   ⚙️ **Configurazione** in plancia: zone, orari e impostazioni generali
   senza passare da *Configura*) e `custom:giardino-summary-card`
   (compatta, per la Home, icona colorata per stato).
@@ -79,7 +94,7 @@ configurati interamente da interfaccia, senza package YAML.
 
 Dal Marketplace/HACS aggiungendo questo repository, oppure copia manuale di
 `custom_components/giardino` in `/config/custom_components/`. Poi
-*Impostazioni → Dispositivi e servizi → Aggiungi integrazione → Giardino*:
+*Impostazioni → Dispositivi e servizi → Aggiungi integrazione → Water & Garden Control*:
 prima zona (con portata opzionale), servizio notifiche (vuoto = nessuna,
 nessun predefinito) e sensore batteria opzionale. Altre zone e orari da
 *Configura*.
@@ -87,7 +102,8 @@ nessun predefinito) e sensore batteria opzionale. Altre zone e orari da
 ## Card
 
 ```yaml
-type: custom:giardino-card
+type: custom:water-garden-control-card
+water_entity: sensor.water_garden_control_status  # opzionale, sezione Acqua casa
 entity: sensor.giardino_irrigazione_stato
 ```
 

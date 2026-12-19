@@ -13,15 +13,21 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DOMAIN
 from .engine import GiardinoEngine
 from .entity import GiardinoEntity
+from .water_entities import home_water_binary_sensors
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    engine: GiardinoEngine = hass.data[DOMAIN][entry.entry_id]
+    runtime = hass.data[DOMAIN][entry.entry_id]
+    entities = []
+    if runtime.home_water is not None:
+        entities += home_water_binary_sensors(runtime.home_water)
+    engine: GiardinoEngine | None = runtime.irrigation
     # Solo con un sensore portata/consumo configurato.
-    if engine.flow_settings.get("flow_sensor_entity"):
-        async_add_entities([AnomaliaPortataSensor(engine)])
+    if engine is not None and engine.flow_settings.get("flow_sensor_entity"):
+        entities.append(AnomaliaPortataSensor(engine))
+    async_add_entities(entities)
 
 
 class AnomaliaPortataSensor(GiardinoEntity, BinarySensorEntity):

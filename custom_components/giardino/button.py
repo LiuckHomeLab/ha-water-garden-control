@@ -24,7 +24,10 @@ BUTTONS = [
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    engine: GiardinoEngine = hass.data[DOMAIN][entry.entry_id]
+    runtime = hass.data[DOMAIN][entry.entry_id]
+    engine: GiardinoEngine | None = runtime.irrigation
+    if engine is None:
+        return
     entities = [GiardinoButton(engine, *spec) for spec in BUTTONS]
     entities.append(PosticipaButton(engine, 10))
     entities.append(PosticipaButton(engine, 30))

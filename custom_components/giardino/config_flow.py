@@ -1,4 +1,4 @@
-"""Config flow Giardino: zone e orari variabili da interfaccia."""
+"""Config flow Water & Garden Control: moduli Irrigazione e Acqua casa."""
 
 from __future__ import annotations
 
@@ -76,6 +76,8 @@ from .const import (
     WEEKDAYS_IT,
 )
 from .engine import effective_config
+from .modules import CONF_HOME_WATER, CONF_MODULES, MODULE_HOME_WATER, MODULE_IRRIGATION, effective_modules, home_water_config, normalize_modules
+from . import water_logic as wl
 
 
 def _slug(name: str) -> str:
@@ -129,20 +131,96 @@ def _number_field(cfg, key, default, minimum, maximum, step, unit=None):
     )
 
 
+def _modules_schema(current=None):
+    current = normalize_modules(current, legacy=current is None)
+    return vol.Schema({
+        vol.Optional(MODULE_IRRIGATION, default=current[MODULE_IRRIGATION]): selector.BooleanSelector(),
+        vol.Optional(MODULE_HOME_WATER, default=current[MODULE_HOME_WATER]): selector.BooleanSelector(),
+    })
+
+
+def _home_water_schema(current: dict):
+    cfg = wl.effective_config(current, None)
+    def entity(domain):
+        return selector.EntitySelector(selector.EntitySelectorConfig(domain=domain))
+    def number(minimum, maximum, step=1.0, unit=None):
+        config = selector.NumberSelectorConfig(min=minimum, max=maximum, step=step, mode=selector.NumberSelectorMode.BOX)
+        if unit:
+            config["unit_of_measurement"] = unit
+        return selector.NumberSelector(config)
+    fields = {
+        vol.Optional(wl.CONF_SALT_ENTITY): entity("sensor"),
+        vol.Optional(wl.CONF_HOUSE_ENTITY): entity("sensor"),
+        vol.Optional(wl.CONF_GARDEN_ENTITY): entity("sensor"),
+        vol.Optional(wl.CONF_PUMP_ENTITY): entity(["switch", "binary_sensor"]),
+        vol.Optional(wl.CONF_PUMP_POWER_ENTITY): entity("sensor"),
+        vol.Optional(wl.CONF_NOTIFY_SERVICE): selector.TextSelector(),
+        vol.Optional(wl.CONF_SALT_LOW_PCT, default=cfg[wl.CONF_SALT_LOW_PCT]): number(0,100,1,"%"),
+        vol.Optional(wl.CONF_FLOW_THRESHOLD_LPH, default=cfg[wl.CONF_FLOW_THRESHOLD_LPH]): number(0,10000,1,"L/h"),
+        vol.Optional(wl.CONF_FLOW_DURATION_MIN, default=cfg[wl.CONF_FLOW_DURATION_MIN]): number(1,1440,1,"min"),
+        vol.Optional(wl.CONF_NIGHT_START, default=str(cfg[wl.CONF_NIGHT_START])[:8]): selector.TimeSelector(),
+        vol.Optional(wl.CONF_NIGHT_END, default=str(cfg[wl.CONF_NIGHT_END])[:8]): selector.TimeSelector(),
+        vol.Optional(wl.CONF_NIGHT_FLOW_LPH, default=cfg[wl.CONF_NIGHT_FLOW_LPH]): number(0,1000,0.5,"L/h"),
+        vol.Optional(wl.CONF_NIGHT_DURATION_MIN, default=cfg[wl.CONF_NIGHT_DURATION_MIN]): number(1,720,1,"min"),
+        vol.Optional(wl.CONF_PUMP_MAX_RUN_MIN, default=cfg[wl.CONF_PUMP_MAX_RUN_MIN]): number(1,1440,1,"min"),
+        vol.Optional(wl.CONF_PUMP_MAX_STARTS, default=cfg[wl.CONF_PUMP_MAX_STARTS]): number(1,100,1),
+        vol.Optional(wl.CONF_PUMP_STARTS_WINDOW_MIN, default=cfg[wl.CONF_PUMP_STARTS_WINDOW_MIN]): number(5,1440,5,"min"),
+        vol.Optional(wl.CONF_PUMP_POWER_THRESHOLD_W, default=cfg[wl.CONF_PUMP_POWER_THRESHOLD_W]): number(0,5000,1,"W"),
+    }
+    schema = vol.Schema(fields)
+    suggested = {k: v for k, v in cfg.items() if v not in (None, "") and k in current}
+    # suggested solo per entità/testo: i numeri hanno già default.
+    suggested = {k: v for k, v in suggested.items() if k.endswith("_entity") or k == wl.CONF_NOTIFY_SERVICE}
+    if suggested:
+        new_fields = {}
+        for key, validator in schema.schema.items():
+            name = key.schema if isinstance(key, vol.Marker) else key
+            if name in suggested:
+                key = vol.Optional(name, description={"suggested_value": suggested[name]})
+            new_fields[key] = validator
+        schema = vol.Schema(new_fields)
+    return schema
+
+
+def _clean_home_water(user_input: dict) -> dict:
+    return {k: v for k, v in (user_input or {}).items() if v is not None and not (isinstance(v, str) and not v.strip())}
+
+
+def _initial_schema():
+    return vol.Schema({
+        vol.Optional(MODULE_IRRIGATION, default=True): selector.BooleanSelector(),
+        vol.Optional(MODULE_HOME_WATER, default=False): selector.BooleanSelector(),
+        vol.Optional("name"): selector.TextSelector(),
+        vol.Optional("valve"): selector.EntitySelector(selector.EntitySelectorConfig(domain=["valve", "switch"])),
+        vol.Optional(CONF_NOTIFY_SERVICE): selector.TextSelector(),
+        vol.Optional(FLOW_LPM, default=0): _flow_selector(),
+        vol.Optional(CONF_BATTERY_ENTITY): selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
+    })
+
+
 class GiardinoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    VERSION = 1
+    VERSION = 2
 
     async def async_step_user(self, user_input: dict | None = None):
         if self._async_current_entries():
             return self.async_abort(reason="single_instance_allowed")
         if user_input is not None:
-            zone = _zone_from_input(_slug(user_input["name"]), user_input)
+            modules = normalize_modules(user_input)
+            if not user_input.get(MODULE_IRRIGATION) and not user_input.get(MODULE_HOME_WATER):
+                return self.async_show_form(step_id="user", data_schema=_initial_schema(), errors={"base": "module_required"})
+            zones = []
+            if modules[MODULE_IRRIGATION]:
+                if not user_input.get("name") or not user_input.get("valve"):
+                    return self.async_show_form(step_id="user", data_schema=_initial_schema(), errors={"base": "irrigation_zone_required"})
+                zones = [_zone_from_input(_slug(user_input["name"]), user_input)]
             return self.async_create_entry(
-                title="Giardino",
+                title="Water & Garden Control",
                 data={
                     CONF_NOTIFY_SERVICE: user_input.get(CONF_NOTIFY_SERVICE) or "",
                     CONF_BATTERY_ENTITY: user_input.get(CONF_BATTERY_ENTITY) or "",
-                    CONF_ZONES: [zone],
+                    CONF_ZONES: zones,
+                    CONF_MODULES: modules,
+                    CONF_HOME_WATER: {},
                     CONF_SCHEDULES: [],
                     CONF_MASTER: True,
                     CONF_MAX_MINUTES: DEFAULT_MAX_MINUTES,
@@ -182,20 +260,7 @@ class GiardinoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     ),
                 },
             )
-        schema = vol.Schema(
-            {
-                vol.Required("name"): selector.TextSelector(),
-                vol.Required("valve"): selector.EntitySelector(
-                    selector.EntitySelectorConfig(domain=["valve", "switch"])
-                ),
-                # Nessun default personale: vuoto = nessuna notifica.
-                vol.Optional(CONF_NOTIFY_SERVICE): selector.TextSelector(),
-                vol.Optional(FLOW_LPM, default=0): _flow_selector(),
-                vol.Optional(CONF_BATTERY_ENTITY): selector.EntitySelector(
-                    selector.EntitySelectorConfig(domain="sensor")
-                ),
-            }
-        )
+        schema = _initial_schema()
         return self.async_show_form(step_id="user", data_schema=schema)
 
     @staticmethod
@@ -217,10 +282,29 @@ class GiardinoOptionsFlow(config_entries.OptionsFlow):
         return self.async_show_menu(
             step_id="init",
             menu_options=[
-                "add_zone", "edit_zone", "remove_zone", "add_schedule",
-                "remove_schedule", "general",
+                "modules", "home_water", "add_zone", "edit_zone", "remove_zone",
+                "add_schedule", "remove_schedule", "general",
             ],
         )
+
+
+    async def async_step_modules(self, user_input=None):
+        if user_input is not None:
+            if not user_input.get(MODULE_IRRIGATION) and not user_input.get(MODULE_HOME_WATER):
+                return self.async_show_form(step_id="modules", data_schema=_modules_schema(user_input), errors={"base": "module_required"})
+            self.cfg[CONF_MODULES] = normalize_modules(user_input)
+            self.cfg.setdefault(CONF_HOME_WATER, {})
+            return self._save()
+        return self.async_show_form(step_id="modules", data_schema=_modules_schema(effective_modules(self.cfg)))
+
+    async def async_step_home_water(self, user_input=None):
+        if user_input is not None:
+            self.cfg[CONF_HOME_WATER] = _clean_home_water(user_input)
+            modules = effective_modules(self.cfg)
+            modules[MODULE_HOME_WATER] = True
+            self.cfg[CONF_MODULES] = modules
+            return self._save()
+        return self.async_show_form(step_id="home_water", data_schema=_home_water_schema(home_water_config(self.cfg)))
 
     # -- zone ----------------------------------------------------------
     async def async_step_add_zone(self, user_input=None):

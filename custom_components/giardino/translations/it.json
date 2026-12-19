@@ -2,32 +2,40 @@
   "config": {
     "step": {
       "user": {
-        "title": "Giardino",
+        "title": "Water & Garden Control",
         "description": "Prima zona e impostazioni generali. Altre zone e orari si aggiungono da Configura.",
         "data": {
           "name": "Nome prima zona",
           "valve": "Valvola",
           "notify_service": "Servizio notifiche (vuoto = nessuna)",
           "battery_entity": "Sensore batteria timer (opzionale)",
-          "flow_lpm": "Portata (L/min, 0 = ignota)"
+          "flow_lpm": "Portata (L/min, 0 = ignota)",
+          "irrigation": "Modulo Irrigazione",
+          "home_water": "Modulo Acqua casa"
         }
       }
     },
     "abort": {
       "single_instance_allowed": "Giardino è già configurato."
+    },
+    "error": {
+      "module_required": "Attiva almeno un modulo",
+      "irrigation_zone_required": "Con Irrigazione attiva servono nome zona e valvola"
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Giardino",
+        "title": "Water & Garden Control",
         "menu_options": {
           "add_zone": "Aggiungi zona",
           "remove_zone": "Rimuovi zona",
           "add_schedule": "Aggiungi orario",
           "remove_schedule": "Rimuovi orario",
           "general": "Impostazioni generali",
-          "edit_zone": "Modifica zona"
+          "edit_zone": "Modifica zona",
+          "modules": "Configura moduli",
+          "home_water": "Configura acqua casa"
         }
       },
       "add_zone": {
@@ -108,7 +116,29 @@
           "valve": "Valvola",
           "flow_lpm": "Portata (L/min, 0 = ignota)"
         }
+      },
+      "modules": {
+        "title": "Moduli",
+        "data": {
+          "irrigation": "Modulo Irrigazione",
+          "home_water": "Modulo Acqua casa"
+        }
+      },
+      "home_water": {
+        "title": "Acqua casa",
+        "description": "Sensori opzionali; notifiche vuote finché non configurate.",
+        "data": {
+          "salt_entity": "Livello sale addolcitore",
+          "house_consumption_entity": "Consumo/portata acqua casa",
+          "garden_consumption_entity": "Consumo/portata acqua giardino",
+          "pump_entity": "Pompa",
+          "pump_power_entity": "Potenza pompa",
+          "notify_service": "Servizio notifiche (vuoto = nessuna)"
+        }
       }
+    },
+    "error": {
+      "module_required": "Attiva almeno un modulo"
     }
   },
   "services": {

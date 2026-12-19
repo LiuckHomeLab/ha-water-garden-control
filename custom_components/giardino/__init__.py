@@ -1,4 +1,8 @@
-"""Giardino: centralina di irrigazione con zone e orari variabili."""
+"""Water & Garden Control: irrigazione e acqua casa modulari.
+
+Dominio legacy ``giardino`` per compatibilità con entry, entità,
+servizi e card esistenti.
+"""
 
 from __future__ import annotations
 
@@ -15,6 +19,9 @@ from homeassistant.helpers import config_validation as cv
 from . import config_ops
 from .const import DOMAIN, MODE_PARALLEL, MODE_SEQUENTIAL, VERSION
 from .engine import GiardinoEngine, effective_config
+from .modules import MODULE_HOME_WATER, MODULE_IRRIGATION, effective_modules, home_water_config, migrate_config
+from .runtime import WaterGardenRuntime
+from .water_manager import HomeWaterManager
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.SWITCH, Platform.BUTTON]
@@ -35,13 +42,17 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
             )
             add_extra_js_url(hass, f"{CARD_URL}?v={VERSION}")
         except Exception:  # noqa: BLE001 - la card e' opzionale
-            _LOGGER.exception("Registrazione card Giardino fallita")
+            _LOGGER.exception("Registrazione card Water & Garden Control fallita")
     _register_services(hass)
     return True
 
 
-def _engines(hass: HomeAssistant) -> list[GiardinoEngine]:
+def _runtimes(hass: HomeAssistant) -> list[WaterGardenRuntime]:
     return list(hass.data.get(DOMAIN, {}).values())
+
+
+def _engines(hass: HomeAssistant) -> list[GiardinoEngine]:
+    return [r.irrigation for r in _runtimes(hass) if r.irrigation is not None]
 
 
 def _register_services(hass: HomeAssistant) -> None:
@@ -116,7 +127,7 @@ def _register_services(hass: HomeAssistant) -> None:
         await _check_admin(call)
         entries = hass.config_entries.async_entries(DOMAIN)
         if not entries:
-            raise ServiceValidationError("Giardino non è configurato")
+            raise ServiceValidationError("Water & Garden Control non è configurato")
         entry = entries[0]  # istanza singola
         cfg = config_ops.copy_config(effective_config(entry))
         try:
@@ -318,10 +329,30 @@ def _register_services(hass: HomeAssistant) -> None:
     )
 
 
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Migrazione v1 Giardino -> v2 modulare, senza perdere configurazione."""
+    if entry.version > 2:
+        return False
+    if entry.version == 1:
+        data, options = migrate_config(dict(entry.data), dict(entry.options))
+        hass.config_entries.async_update_entry(
+            entry, data=data, options=options, version=2,
+            title="Water & Garden Control",
+        )
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    engine = GiardinoEngine(hass, entry)
-    await engine.async_start()
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = engine
+    cfg = effective_config(entry)
+    modules = effective_modules(cfg)
+    runtime = WaterGardenRuntime(entry=entry, modules=modules)
+    if modules[MODULE_IRRIGATION]:
+        runtime.irrigation = GiardinoEngine(hass, entry)
+        await runtime.irrigation.async_start()
+    if modules[MODULE_HOME_WATER]:
+        runtime.home_water = HomeWaterManager(hass, entry, home_water_config(cfg))
+        await runtime.home_water.async_start()
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = runtime
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
@@ -334,6 +365,9 @@ async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> Non
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
-        engine = hass.data[DOMAIN].pop(entry.entry_id)
-        await engine.async_stop()
+        runtime = hass.data[DOMAIN].pop(entry.entry_id)
+        if runtime.irrigation is not None:
+            await runtime.irrigation.async_stop()
+        if runtime.home_water is not None:
+            runtime.home_water.async_stop()
     return unload_ok

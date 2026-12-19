@@ -19,13 +19,21 @@ from .const import DOMAIN, STATE_DISABLED
 from .engine import GiardinoEngine
 from .logic import zone_flow_lpm
 from .entity import GiardinoEntity
+from .water_entities import home_water_sensors
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    engine: GiardinoEngine = hass.data[DOMAIN][entry.entry_id]
-    entities: list = [
+    runtime = hass.data[DOMAIN][entry.entry_id]
+    engine: GiardinoEngine | None = runtime.irrigation
+    entities: list = []
+    if runtime.home_water is not None:
+        entities += home_water_sensors(runtime.home_water)
+    if engine is None:
+        async_add_entities(entities)
+        return
+    entities += [
         StatoSensor(engine),
         ZonaCorrenteSensor(engine),
         TempoRimanenteSensor(engine),

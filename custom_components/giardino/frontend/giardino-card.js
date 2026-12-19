@@ -1,6 +1,7 @@
-// Giardino card — custom:giardino-card + custom:giardino-summary-card
+// Water & Garden Control card — alias legacy custom:giardino-card
 // VERSION deve restare allineata a manifest.json / const.py (cache card).
-const VERSION = "0.1.9";
+const VERSION = "0.2.0";
+const DEFAULT_WATER_ENTITY = "sensor.water_garden_control_status";
 const DEFAULT_ENTITY = "sensor.giardino_irrigazione_stato";
 const DAY_LETTERS = ["L", "M", "M", "G", "V", "S", "D"];
 const DAY_SHORT = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
@@ -31,6 +32,7 @@ class GiardinoCard extends HTMLElement {
   setConfig(config) {
     this._config = config || {};
     this._entity = this._config.entity || DEFAULT_ENTITY;
+    this._waterEntity = this._config.water_entity || DEFAULT_WATER_ENTITY;
     this._ui = this._ui || { configOpen: false, edit: null, error: null, busy: false };
   }
   set hass(hass) {
@@ -83,7 +85,7 @@ class GiardinoCard extends HTMLElement {
     }).join("");
     return `
     <div class="g-config">
-      <div class="g-ctitle">🌱 Giardino — Configurazione</div>
+      <div class="g-ctitle">💧 Water & Garden Control — Configurazione Irrigazione</div>
       ${ui.error ? `<div class="g-cerror">⚠️ ${esc(ui.error)}</div>` : ""}
       <div class="g-csec">Zone</div>
       ${zoneRows || `<div class="g-csub">Nessuna zona</div>`}
@@ -471,12 +473,21 @@ class GiardinoCard extends HTMLElement {
   _render() {
     if (!this._hass) return;
     const st = this._hass.states[this._entity];
-    if (!st) {
+    const water = this._hass.states[this._waterEntity];
+    if (!st && !water) {
       this.innerHTML = `<ha-card><div style="padding:16px">Entità ${esc(this._entity)} non trovata</div></ha-card>`;
       return;
     }
-    const a = st.attributes || {};
-    const stato = st.state;
+    const a = (st && st.attributes) || {};
+    const stato = st ? st.state : "—";
+    const wr = (water && water.attributes && water.attributes.readings) || {};
+    const waterHtml = water ? `<div class="g-body"><div class="g-title">🏠 Acqua casa</div>
+      <div class="g-zone"><span class="g-dot ${water.state === "ok" ? "active" : ""}"></span><span class="g-zone-name">Stato</span><span class="g-zone-state">${esc(water.state)}</span></div>
+      ${wr.salt_pct != null ? `<div class="g-zone"><span class="g-zone-name">Sale addolcitore</span><span class="g-zone-state">${Math.round(wr.salt_pct)}%</span></div>` : ""}
+      ${wr.house_flow_lph != null ? `<div class="g-zone"><span class="g-zone-name">Portata casa</span><span class="g-zone-state">${Math.round(wr.house_flow_lph)} L/h</span></div>` : ""}
+      ${wr.garden_flow_lph != null ? `<div class="g-zone"><span class="g-zone-name">Portata giardino</span><span class="g-zone-state">${Math.round(wr.garden_flow_lph)} L/h</span></div>` : ""}
+      ${wr.pump_power_w != null ? `<div class="g-zone"><span class="g-zone-name">Pompa</span><span class="g-zone-state">${Math.round(wr.pump_power_w)} W</span></div>` : ""}
+    </div>` : "";
     const running = stato === "In corso";
     const paused = stato === "In pausa";
     const battery = a.battery_entity ? this._hass.states[a.battery_entity] : null;
@@ -565,9 +576,9 @@ class GiardinoCard extends HTMLElement {
       .g-cbtns{display:flex;gap:8px}
     </style>
     <div class="g-card">
-      <div class="g-hero">
+      ${st ? `<div class="g-hero">
         <div class="g-head">
-          <div class="g-title">🌱 Irrigazione</div>
+          <div class="g-title">💧 Water & Garden Control</div><div class="g-rain">🌱 Irrigazione</div>
           <span class="g-pill ${running ? "on" : paused ? "pause" : ""}">${esc(stato)}</span>
         </div>
         <div class="g-next">
@@ -600,8 +611,9 @@ class GiardinoCard extends HTMLElement {
           <button class="g-toggle ${this._ui.configOpen ? "on" : ""}" data-act="config">
             ⚙️ Configurazione</button>
         </div>
-      </div>
-      ${this._ui.configOpen ? this._configHtml(a) : ""}
+      </div>` : ""}
+      ${waterHtml}
+      ${st && this._ui.configOpen ? this._configHtml(a) : ""}
     </div>`;
 
     this.querySelectorAll("[data-act]").forEach(btn => {
@@ -627,6 +639,8 @@ class GiardinoCard extends HTMLElement {
   }
 }
 customElements.define("giardino-card", GiardinoCard);
+class WaterGardenControlCard extends GiardinoCard {}
+customElements.define("water-garden-control-card", WaterGardenControlCard);
 
 class GiardinoSummaryCard extends HTMLElement {
   setConfig(config) {
@@ -679,7 +693,7 @@ class GiardinoSummaryCard extends HTMLElement {
       .gs-title{font-weight:700;font-size:14px}
       .gs-sub{font-size:13px;color:var(--secondary-text-color)}
     </style>
-    <div class="gs-card" role="button" title="Apri Giardino">
+    <div class="gs-card" role="button" title="Apri Water & Garden Control">
       <div class="gs-icon"><svg viewBox="0 0 24 24" width="26" height="26"><path fill="${color}" d="M12 2.7c3.2 4.1 6.5 8.3 6.5 11.8a6.5 6.5 0 1 1-13 0C5.5 11 8.8 6.8 12 2.7z"/></svg></div>
       <div>
         <div class="gs-title">Irrigazione</div>
@@ -693,18 +707,20 @@ class GiardinoSummaryCard extends HTMLElement {
   }
 }
 customElements.define("giardino-summary-card", GiardinoSummaryCard);
+class WaterGardenControlSummaryCard extends GiardinoSummaryCard {}
+customElements.define("water-garden-control-summary-card", WaterGardenControlSummaryCard);
 
 window.customCards = window.customCards || [];
 window.customCards.push(
   {
     type: "giardino-card",
-    name: "Giardino",
-    description: "Centralina irrigazione: stato, zone, prossima irrigazione, comandi e configurazione.",
+    name: "Water & Garden Control",
+    description: "Irrigazione e acqua casa modulari: stato, zone, consumi, comandi e configurazione.",
   },
   {
     type: "giardino-summary-card",
-    name: "Giardino (riepilogo)",
+    name: "Water & Garden Control (riepilogo)",
     description: "Card compatta irrigazione per la Home: stato a colpo d'occhio, tocco per aprire la plancia Giardino.",
   }
 );
-console.info(`%c GIARDINO-CARD %c v${VERSION} `, "background:#2e7d32;color:#fff", "");
+console.info(`%c WATER-GARDEN-CONTROL-CARD %c v${VERSION} `, "background:#2e7d32;color:#fff", "");
