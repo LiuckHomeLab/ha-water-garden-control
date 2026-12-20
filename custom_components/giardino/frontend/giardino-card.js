@@ -1,6 +1,6 @@
 // Water & Garden Control card — alias legacy custom:giardino-card
 // VERSION deve restare allineata a manifest.json / const.py (cache card).
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
 const DEFAULT_WATER_ENTITY = "sensor.water_garden_control_status";
 const DEFAULT_ENTITY = "sensor.giardino_irrigazione_stato";
 const DAY_LETTERS = ["L", "M", "M", "G", "V", "S", "D"];
@@ -638,9 +638,11 @@ class GiardinoCard extends HTMLElement {
     if (this._ui.configOpen) this._bindConfig(a);
   }
 }
-customElements.define("giardino-card", GiardinoCard);
+if (!customElements.get("giardino-card"))
+  customElements.define("giardino-card", GiardinoCard);
 class WaterGardenControlCard extends GiardinoCard {}
-customElements.define("water-garden-control-card", WaterGardenControlCard);
+if (!customElements.get("water-garden-control-card"))
+  customElements.define("water-garden-control-card", WaterGardenControlCard);
 
 class GiardinoSummaryCard extends HTMLElement {
   setConfig(config) {
@@ -706,9 +708,11 @@ class GiardinoSummaryCard extends HTMLElement {
     });
   }
 }
-customElements.define("giardino-summary-card", GiardinoSummaryCard);
+if (!customElements.get("giardino-summary-card"))
+  customElements.define("giardino-summary-card", GiardinoSummaryCard);
 class WaterGardenControlSummaryCard extends GiardinoSummaryCard {}
-customElements.define("water-garden-control-summary-card", WaterGardenControlSummaryCard);
+if (!customElements.get("water-garden-control-summary-card"))
+  customElements.define("water-garden-control-summary-card", WaterGardenControlSummaryCard);
 
 window.customCards = window.customCards || [];
 window.customCards.push(
