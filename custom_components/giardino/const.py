@@ -1,7 +1,7 @@
 """Costanti Water & Garden Control (dominio legacy giardino)."""
 
 DOMAIN = "giardino"
-VERSION = "0.2.2"
+VERSION = "0.2.3"
 NAME = "Water & Garden Control"
 
 CONF_NOTIFY_SERVICE = "notify_service"

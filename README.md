@@ -87,10 +87,14 @@ attivabili separatamente, configurate da interfaccia, senza package YAML.
   una valvola viene chiusa a mano o va offline (90 secondi di grazia dopo
   l'apertura), chiusura di valvole riaperte durante la pausa, timeout pausa
   (predefinito 60 minuti, 0 = nessuno) con annullamento del ciclo.
-- Card Lovelace incluse: `custom:water-garden-control-card` (alias legacy `custom:giardino-card`) (con sezione
-  ⚙️ **Configurazione** in plancia: zone, orari e impostazioni generali
-  senza passare da *Configura*) e `custom:giardino-summary-card`
-  (compatta, per la Home, icona colorata per stato).
+- Card Lovelace incluse, con anteprima ed editor visivo nel selettore
+  card: `custom:water-garden-control-card` (alias legacy
+  `custom:giardino-card`; sezione ⚙️ **Configurazione** in plancia:
+  zone, orari e impostazioni generali senza passare da *Configura*) e
+  `custom:water-garden-control-summary-card` (alias legacy
+  `custom:giardino-summary-card`; compatta, per la Home, icona colorata
+  per stato). Gli alias legacy restano validi nelle dashboard esistenti
+  ma non compaiono nel selettore, per evitare doppioni.
 
 ## Installazione
 

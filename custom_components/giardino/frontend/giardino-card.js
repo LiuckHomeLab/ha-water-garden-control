@@ -1,6 +1,6 @@
 // Water & Garden Control card — alias legacy custom:giardino-card
 // VERSION deve restare allineata a manifest.json / const.py (cache card).
-const VERSION = "0.2.2";
+const VERSION = "0.2.3";
 const DEFAULT_WATER_ENTITY = "sensor.water_garden_control_status";
 const DEFAULT_ENTITY = "sensor.giardino_irrigazione_stato";
 const DAY_LETTERS = ["L", "M", "M", "G", "V", "S", "D"];
@@ -46,7 +46,12 @@ class GiardinoCard extends HTMLElement {
     this._render();
   }
   getCardSize() { return this._ui && this._ui.configOpen ? 12 : 5; }
-  static getStubConfig() { return { entity: DEFAULT_ENTITY }; }
+  static getConfigElement() {
+    return document.createElement("water-garden-control-card-editor");
+  }
+  static getStubConfig() {
+    return { entity: DEFAULT_ENTITY, water_entity: DEFAULT_WATER_ENTITY };
+  }
 
   _call(domain, service, data) {
     return this._hass.callService(domain, service, data || {});
@@ -643,6 +648,136 @@ class GiardinoCard extends HTMLElement {
     if (this._ui.configOpen) this._bindConfig(a);
   }
 }
+// Editor visivo (getConfigElement): opzioni reali della card via ha-form.
+// Chiavi non gestite (es. type, grid_options, chiavi future/YAML) sono
+// preservate; valori vuoti o uguali al default vengono rimossi dalla
+// configurazione, cosi' resta pulita e il default continua ad applicarsi.
+const WG_EDITOR_SCHEMA = [
+  { name: "entity", label: "Sensore stato irrigazione",
+    default: DEFAULT_ENTITY, selector: { entity: { domain: "sensor" } } },
+  { name: "water_entity", label: "Sensore stato acqua casa",
+    default: DEFAULT_WATER_ENTITY, selector: { entity: { domain: "sensor" } } },
+];
+function wgEditorData(config) {
+  const data = { ...(config || {}) };
+  for (const f of WG_EDITOR_SCHEMA)
+    if (data[f.name] === undefined && f.default !== undefined)
+      data[f.name] = f.default;
+  return data;
+}
+function wgCleanConfig(config, value) {
+  const out = { ...(config || {}) };
+  for (const f of WG_EDITOR_SCHEMA) {
+    let v = value ? value[f.name] : undefined;
+    if (v === "" || v === null || v === undefined) { delete out[f.name]; continue; }
+    if (f.selector && f.selector.number) v = Number(v);
+    if (f.default !== undefined && v === f.default) { delete out[f.name]; continue; }
+    out[f.name] = v;
+  }
+  return out;
+}
+class WaterGardenControlCardEditor extends HTMLElement {
+  setConfig(config) {
+    const next = { ...(config || {}) };
+    // Lovelace richiama setConfig con la config appena emessa da noi:
+    // non ricostruire il form (perderebbe il focus).
+    if (this._rendered &&
+        JSON.stringify(next) === JSON.stringify(this._config)) return;
+    this._config = next;
+    this._render();
+  }
+  set hass(hass) {
+    this._hass = hass;
+    const form = this.querySelector("ha-form");
+    if (form) form.hass = hass;
+  }
+  _render() {
+    this._rendered = true;
+    this.innerHTML = `<div style="display:grid;gap:12px;padding:8px 0">
+      <div style="color:var(--secondary-text-color);font-size:.9em">Zone, orari e impostazioni si configurano nella sezione Configurazione della card o nelle opzioni dell'integrazione.</div>
+    </div>`;
+    const form = document.createElement("ha-form");
+    form.hass = this._hass;
+    form.data = wgEditorData(this._config);
+    form.schema = WG_EDITOR_SCHEMA;
+    form.computeLabel = field => field.label || field.name;
+    form.addEventListener("value-changed", ev => {
+      const config = wgCleanConfig(this._config, ev.detail.value);
+      this._config = config;
+      this.dispatchEvent(new CustomEvent("config-changed", {
+        detail: { config }, bubbles: true, composed: true,
+      }));
+    });
+    this.firstElementChild.appendChild(form);
+  }
+}
+if (!customElements.get("water-garden-control-card-editor"))
+  customElements.define("water-garden-control-card-editor", WaterGardenControlCardEditor);
+// Editor visivo (getConfigElement): opzioni reali della card via ha-form.
+// Chiavi non gestite (es. type, grid_options, chiavi future/YAML) sono
+// preservate; valori vuoti o uguali al default vengono rimossi dalla
+// configurazione, cosi' resta pulita e il default continua ad applicarsi.
+const WGS_EDITOR_SCHEMA = [
+  { name: "entity", label: "Sensore stato irrigazione",
+    default: DEFAULT_ENTITY, selector: { entity: { domain: "sensor" } } },
+  { name: "navigation_path", label: "Plancia da aprire al tocco",
+    default: "/stanze-giardino/0", selector: { text: {} } },
+];
+function wgsEditorData(config) {
+  const data = { ...(config || {}) };
+  for (const f of WGS_EDITOR_SCHEMA)
+    if (data[f.name] === undefined && f.default !== undefined)
+      data[f.name] = f.default;
+  return data;
+}
+function wgsCleanConfig(config, value) {
+  const out = { ...(config || {}) };
+  for (const f of WGS_EDITOR_SCHEMA) {
+    let v = value ? value[f.name] : undefined;
+    if (v === "" || v === null || v === undefined) { delete out[f.name]; continue; }
+    if (f.selector && f.selector.number) v = Number(v);
+    if (f.default !== undefined && v === f.default) { delete out[f.name]; continue; }
+    out[f.name] = v;
+  }
+  return out;
+}
+class WaterGardenControlSummaryCardEditor extends HTMLElement {
+  setConfig(config) {
+    const next = { ...(config || {}) };
+    // Lovelace richiama setConfig con la config appena emessa da noi:
+    // non ricostruire il form (perderebbe il focus).
+    if (this._rendered &&
+        JSON.stringify(next) === JSON.stringify(this._config)) return;
+    this._config = next;
+    this._render();
+  }
+  set hass(hass) {
+    this._hass = hass;
+    const form = this.querySelector("ha-form");
+    if (form) form.hass = hass;
+  }
+  _render() {
+    this._rendered = true;
+    this.innerHTML = `<div style="display:grid;gap:12px;padding:8px 0">
+      <div style="color:var(--secondary-text-color);font-size:.9em">Card compatta: stato irrigazione a colpo d'occhio, tocco per aprire la plancia indicata.</div>
+    </div>`;
+    const form = document.createElement("ha-form");
+    form.hass = this._hass;
+    form.data = wgsEditorData(this._config);
+    form.schema = WGS_EDITOR_SCHEMA;
+    form.computeLabel = field => field.label || field.name;
+    form.addEventListener("value-changed", ev => {
+      const config = wgsCleanConfig(this._config, ev.detail.value);
+      this._config = config;
+      this.dispatchEvent(new CustomEvent("config-changed", {
+        detail: { config }, bubbles: true, composed: true,
+      }));
+    });
+    this.firstElementChild.appendChild(form);
+  }
+}
+if (!customElements.get("water-garden-control-summary-card-editor"))
+  customElements.define("water-garden-control-summary-card-editor", WaterGardenControlSummaryCardEditor);
 if (!customElements.get("giardino-card"))
   customElements.define("giardino-card", GiardinoCard);
 class WaterGardenControlCard extends GiardinoCard {}
@@ -660,6 +795,9 @@ class GiardinoSummaryCard extends HTMLElement {
     this._render();
   }
   getCardSize() { return 1; }
+  static getConfigElement() {
+    return document.createElement("water-garden-control-summary-card-editor");
+  }
   static getStubConfig() { return { entity: DEFAULT_ENTITY }; }
 
   _render() {
@@ -719,17 +857,23 @@ class WaterGardenControlSummaryCard extends GiardinoSummaryCard {}
 if (!customElements.get("water-garden-control-summary-card"))
   customElements.define("water-garden-control-summary-card", WaterGardenControlSummaryCard);
 
+// Nel selettore card compaiono solo i tipi nuovi; gli alias legacy
+// custom:giardino-card e custom:giardino-summary-card restano definiti
+// sopra per le dashboard esistenti, senza doppioni nel selettore.
 window.customCards = window.customCards || [];
-window.customCards.push(
-  {
-    type: "giardino-card",
+if (!window.customCards.some(c => c.type === "water-garden-control-card"))
+  window.customCards.push({
+    type: "water-garden-control-card",
     name: "Water & Garden Control",
-    description: "Irrigazione e acqua casa modulari: stato, zone, consumi, comandi e configurazione.",
-  },
-  {
-    type: "giardino-summary-card",
+    description: "Irrigazione e acqua casa: stato, zone, orari, consumi, comandi e configurazione.",
+    preview: true,
+  });
+if (!window.customCards.some(
+      c => c.type === "water-garden-control-summary-card"))
+  window.customCards.push({
+    type: "water-garden-control-summary-card",
     name: "Water & Garden Control (riepilogo)",
-    description: "Card compatta irrigazione per la Home: stato a colpo d'occhio, tocco per aprire la plancia Giardino.",
-  }
-);
+    description: "Card compatta irrigazione per la Home: stato a colpo d'occhio, tocco per aprire la plancia.",
+    preview: true,
+  });
 console.info(`%c WATER-GARDEN-CONTROL-CARD %c v${VERSION} `, "background:#2e7d32;color:#fff", "");
