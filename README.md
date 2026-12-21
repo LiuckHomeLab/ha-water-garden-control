@@ -1,5 +1,7 @@
 # Water & Garden Control
 
+![Water & Garden Control](custom_components/giardino/brand/logo.png)
+
 App modulare per Home Assistant: **Irrigazione** e **Acqua casa**
 attivabili separatamente, configurate da interfaccia, senza package YAML.
 

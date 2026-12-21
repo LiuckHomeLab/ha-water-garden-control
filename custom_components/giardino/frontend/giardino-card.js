@@ -1,10 +1,14 @@
 // Water & Garden Control card — alias legacy custom:giardino-card
 // VERSION deve restare allineata a manifest.json / const.py (cache card).
-const VERSION = "0.2.1";
+const VERSION = "0.2.2";
 const DEFAULT_WATER_ENTITY = "sensor.water_garden_control_status";
 const DEFAULT_ENTITY = "sensor.giardino_irrigazione_stato";
 const DAY_LETTERS = ["L", "M", "M", "G", "V", "S", "D"];
 const DAY_SHORT = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
+// Logo Habix v4 (goccia + foglia) inline: niente richieste extra, nitido a ogni zoom.
+function wgLogoSvg(suffix, size = 26) {
+  return `<svg class="g-logo" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><defs><linearGradient id="wg-logo-grad-${suffix}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#187cc4"/><stop offset="1" stop-color="#4843b7"/></linearGradient></defs><path d="M32 5C32 5 13 28.5 13 40a19 19 0 0 0 38 0C51 28.5 32 5 32 5Z" fill="none" stroke="url(#wg-logo-grad-${suffix})" stroke-width="6" stroke-linejoin="round"/><path d="M35 55V39" fill="none" stroke="#f5b301" stroke-width="5.5" stroke-linecap="round"/><path d="M35 45c0-9 5-15 13-16 0 10-5 16-13 16Z" fill="#f5b301"/></svg>`;
+}
 
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c =>
@@ -85,7 +89,7 @@ class GiardinoCard extends HTMLElement {
     }).join("");
     return `
     <div class="g-config">
-      <div class="g-ctitle">💧 Water & Garden Control — Configurazione Irrigazione</div>
+      <div class="g-ctitle">${wgLogoSvg("config", 22)} Water & Garden Control — Configurazione Irrigazione</div>
       ${ui.error ? `<div class="g-cerror">⚠️ ${esc(ui.error)}</div>` : ""}
       <div class="g-csec">Zone</div>
       ${zoneRows || `<div class="g-csub">Nessuna zona</div>`}
@@ -511,7 +515,8 @@ class GiardinoCard extends HTMLElement {
         color:var(--primary-text-color);font-family:var(--primary-font-family,Arial,sans-serif)}
       .g-hero{padding:20px;background:linear-gradient(145deg,var(--secondary-background-color),var(--ha-card-background,var(--card-background-color)))}
       .g-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
-      .g-title{font-size:20px;font-weight:750}
+      .g-title{font-size:20px;font-weight:750;display:flex;align-items:center;gap:8px}
+      .g-logo{flex:none}
       .g-pill{font-size:10px;font-weight:750;letter-spacing:.3px;padding:7px 10px;border-radius:99px;
         background:var(--secondary-background-color);color:var(--secondary-text-color);white-space:nowrap}
       .g-pill.on{background:rgba(60,170,110,.15);color:var(--success-color,#278653)}
@@ -545,7 +550,7 @@ class GiardinoCard extends HTMLElement {
         cursor:pointer;background:var(--secondary-background-color);color:var(--primary-text-color)}
       .g-toggle.on{background:rgba(60,170,110,.15);color:var(--success-color,#278653)}
       .g-config{border-top:1px solid var(--divider-color);padding:16px 20px 20px;display:grid;gap:10px}
-      .g-ctitle{font-weight:800;font-size:17px}
+      .g-ctitle{font-weight:800;font-size:17px;display:flex;align-items:center;gap:8px}
       .g-csec{font-weight:700;margin-top:6px}
       .g-crow{display:flex;justify-content:space-between;align-items:center;gap:8px;
         background:var(--secondary-background-color);border-radius:14px;padding:12px}
@@ -578,7 +583,7 @@ class GiardinoCard extends HTMLElement {
     <div class="g-card">
       ${st ? `<div class="g-hero">
         <div class="g-head">
-          <div class="g-title">💧 Water & Garden Control</div><div class="g-rain">🌱 Irrigazione</div>
+          <div class="g-title">${wgLogoSvg("hero")} Water & Garden Control</div><div class="g-rain">🌱 Irrigazione</div>
           <span class="g-pill ${running ? "on" : paused ? "pause" : ""}">${esc(stato)}</span>
         </div>
         <div class="g-next">
