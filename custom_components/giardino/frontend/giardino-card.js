@@ -1,6 +1,6 @@
 // Water & Garden Control card — alias legacy custom:giardino-card
 // VERSION deve restare allineata a manifest.json / const.py (cache card).
-const VERSION = "0.2.3";
+const VERSION = "0.2.4";
 const DEFAULT_WATER_ENTITY = "sensor.water_garden_control_status";
 const DEFAULT_ENTITY = "sensor.giardino_irrigazione_stato";
 const DAY_LETTERS = ["L", "M", "M", "G", "V", "S", "D"];
@@ -515,17 +515,17 @@ class GiardinoCard extends HTMLElement {
 
     this.innerHTML = `
     <style>
-      .g-card{overflow:hidden;border-radius:24px;background:var(--ha-card-background,var(--card-background-color));
+      .g-card{overflow:hidden;border-radius:18px;background:var(--ha-card-background,var(--card-background-color));
         border:1px solid var(--divider-color);box-shadow:var(--ha-card-box-shadow,none);
         color:var(--primary-text-color);font-family:var(--primary-font-family,Arial,sans-serif)}
-      .g-hero{padding:20px;background:linear-gradient(145deg,var(--secondary-background-color),var(--ha-card-background,var(--card-background-color)))}
+      .g-hero{padding:20px;background:var(--secondary-background-color,#232527)}
       .g-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
       .g-title{font-size:20px;font-weight:750;display:flex;align-items:center;gap:8px}
       .g-logo{flex:none}
       .g-pill{font-size:10px;font-weight:750;letter-spacing:.3px;padding:7px 10px;border-radius:99px;
         background:var(--secondary-background-color);color:var(--secondary-text-color);white-space:nowrap}
-      .g-pill.on{background:rgba(60,170,110,.15);color:var(--success-color,#278653)}
-      .g-pill.pause{background:rgba(230,155,45,.15);color:var(--warning-color,#a66a00)}
+      .g-pill.on{background:rgba(52,211,153,.15);color:var(--success-color,#34d399)}
+      .g-pill.pause{background:rgba(251,191,36,.15);color:var(--warning-color,#fbbf24)}
       .g-next{margin-top:14px;background:var(--secondary-background-color);border-radius:14px;padding:12px 14px}
       .g-next .lbl{font-size:10px;letter-spacing:.6px;color:var(--secondary-text-color)}
       .g-next .val{font-size:19px;font-weight:750;margin-top:2px}
@@ -533,27 +533,27 @@ class GiardinoCard extends HTMLElement {
       .g-body{padding:14px 20px 20px}
       .g-zone{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;
         background:var(--secondary-background-color);margin-top:8px}
-      .g-dot{width:9px;height:9px;border-radius:99px;background:var(--disabled-text-color,#888);flex:none}
-      .g-zone.active .g-dot{background:var(--success-color,#4caf50);box-shadow:0 0 0 4px rgba(60,170,110,.18)}
+      .g-dot{width:9px;height:9px;border-radius:999px;background:var(--disabled-text-color,#7d838a);flex:none}
+      .g-zone.active .g-dot{background:var(--success-color,#34d399);box-shadow:0 0 0 4px rgba(52,211,153,.18)}
       .g-zone-name{font-weight:650;flex:1}
       .g-zone-state{font-size:12px;color:var(--secondary-text-color)}
       .g-progress{height:8px;border-radius:99px;background:var(--secondary-background-color);margin-top:14px;overflow:hidden}
-      .g-progress>div{height:100%;background:var(--success-color,#4caf50);border-radius:99px;transition:width .5s}
+      .g-progress>div{height:100%;background:var(--success-color,#34d399);border-radius:99px;transition:width .5s}
       .g-progress-label{font-size:12px;color:var(--secondary-text-color);margin-top:6px}
       .g-rain{font-size:12px;color:var(--secondary-text-color);margin-top:10px}
       .g-check{display:flex;gap:10px;align-items:center;font-size:14px;cursor:pointer}
-      .g-check input{width:20px;height:20px;accent-color:var(--success-color,#2e7d32)}
+      .g-check input{width:20px;height:20px;accent-color:#2f5f73}
       .g-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px}
       .g-action{border:0;border-radius:14px;padding:11px 6px;background:var(--secondary-background-color);
         color:var(--primary-text-color);font:inherit;font-size:12px;font-weight:650;cursor:pointer}
       .g-action.primary{background:var(--success-color,#2e7d32);color:#fff}
-      .g-action.danger{background:rgba(219,68,55,.14);color:var(--error-color,#c62828)}
+      .g-action.danger{background:rgba(248,113,113,.14);color:var(--error-color,#f87171)}
       .g-action:disabled{opacity:.4;cursor:default}
       .g-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;
         font-size:12px;color:var(--secondary-text-color)}
       .g-toggle{border:0;border-radius:99px;padding:7px 12px;font:inherit;font-size:12px;font-weight:650;
         cursor:pointer;background:var(--secondary-background-color);color:var(--primary-text-color)}
-      .g-toggle.on{background:rgba(60,170,110,.15);color:var(--success-color,#278653)}
+      .g-toggle.on{background:rgba(52,211,153,.15);color:var(--success-color,#34d399)}
       .g-config{border-top:1px solid var(--divider-color);padding:16px 20px 20px;display:grid;gap:10px}
       .g-ctitle{font-weight:800;font-size:17px;display:flex;align-items:center;gap:8px}
       .g-csec{font-weight:700;margin-top:6px}
@@ -562,12 +562,12 @@ class GiardinoCard extends HTMLElement {
       .g-crow.off{opacity:.55}
       .g-cmain{flex:1;min-width:0}
       .g-csub{font-size:13px;color:var(--secondary-text-color);overflow-wrap:anywhere}
-      .g-cerror{background:rgba(219,68,55,.14);color:var(--error-color,#c62828);
+      .g-cerror{background:rgba(248,113,113,.14);color:var(--error-color,#f87171);
         border-radius:12px;padding:10px 12px;font-size:13px}
       .g-iconbtn{border:0;background:transparent;font-size:17px;cursor:pointer;padding:6px;
         color:var(--secondary-text-color);flex:none}
-      .g-iconbtn.on{color:var(--success-color,#4caf50)}
-      .g-btn{border:0;background:var(--success-color,#2e7d32);color:#fff;border-radius:999px;
+      .g-iconbtn.on{color:var(--success-color,#34d399)}
+      .g-btn{border:0;background:var(--success-color,#2e7d32);color:#fff;border-radius:14px;
         padding:9px 16px;font:inherit;font-weight:700;cursor:pointer}
       .g-btn.ghost{background:var(--secondary-background-color);color:var(--primary-text-color)}
       .g-btn:disabled{opacity:.5}
@@ -575,9 +575,10 @@ class GiardinoCard extends HTMLElement {
         border-radius:14px;padding:14px}
       .g-cgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
       .g-clabel{display:grid;gap:6px;font-size:13px;color:var(--secondary-text-color)}
-      .g-cinput{background:var(--ha-card-background,var(--card-background-color));
-        color:var(--primary-text-color);border:1px solid var(--divider-color);
-        border-radius:12px;padding:10px;font:inherit;width:100%;box-sizing:border-box}
+      .g-cinput{background:var(--ha-card-background,var(--card-background-color,#141516));
+        color:var(--primary-text-color);border:1px solid var(--divider-color,rgba(255,255,255,.09));
+        border-radius:12px;padding:10px;font:inherit;width:100%;box-sizing:border-box;outline:none}
+      .g-cinput:focus{border-color:#4a7d8f}
       .g-days{display:flex;gap:6px;flex-wrap:wrap}
       .g-chip{width:36px;height:36px;border:0;border-radius:50%;cursor:pointer;font:inherit;
         font-weight:700;background:var(--ha-card-background,var(--card-background-color));
@@ -803,25 +804,25 @@ class GiardinoSummaryCard extends HTMLElement {
   _render() {
     if (!this._hass) return;
     const st = this._hass.states[this._entity];
-    let color = "#9e9e9e", sub = "Non disponibile";
+    let color = "#7d838a", sub = "Non disponibile";
     if (st) {
       const a = st.attributes || {};
       const zona = (a.zona_corrente && a.zona_corrente.length)
         ? a.zona_corrente.join(", ")
         : (a.zone_attive || []).join(", ");
       if (st.state === "Disattivata" || !a.master_enabled) {
-        color = "#9e9e9e"; sub = "Disattivata";
+        color = "#7d838a"; sub = "Disattivata";
       } else if (st.state === "In corso" || st.state === "In esecuzione") {
-        color = "#4caf50";
+        color = "#34d399";
         sub = `${zona || "In corso"} • ${a.tempo_rimanente_minuti ?? 0} min rimanenti`;
       } else if (st.state === "In pausa") {
-        color = "#ff9800";
+        color = "#fbbf24";
         sub = `In pausa${zona ? " • " + zona : ""}`;
       } else if (st.state === "Posticipata") {
-        color = "#2196f3";
+        color = "#6fa8bb";
         sub = `Posticipata • riparte ${fmtNext(a.prossima_irrigazione).toLowerCase()}`;
       } else {
-        color = "#2196f3";
+        color = "#6fa8bb";
         sub = a.prossima_irrigazione
           ? `Prossima irrigazione: ${fmtNext(a.prossima_irrigazione).toLowerCase()}`
           : "In attesa";
@@ -829,7 +830,7 @@ class GiardinoSummaryCard extends HTMLElement {
     }
     this.innerHTML = `
     <style>
-      .gs-card{display:flex;gap:12px;align-items:center;cursor:pointer;border-radius:24px;
+      .gs-card{display:flex;gap:12px;align-items:center;cursor:pointer;border-radius:18px;
         padding:12px;background:var(--ha-card-background,var(--card-background-color));
         border:0;box-shadow:var(--ha-card-box-shadow,none);
         color:var(--primary-text-color);font-family:var(--primary-font-family,Arial,sans-serif)}
