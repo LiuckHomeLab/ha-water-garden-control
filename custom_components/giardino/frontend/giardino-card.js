@@ -1,6 +1,6 @@
 // Water & Garden Control card — alias legacy custom:giardino-card
 // VERSION deve restare allineata a manifest.json / const.py (cache card).
-const VERSION = "0.2.4";
+const VERSION = "0.2.5";
 const DEFAULT_WATER_ENTITY = "sensor.water_garden_control_status";
 const DEFAULT_ENTITY = "sensor.giardino_irrigazione_stato";
 const DAY_LETTERS = ["L", "M", "M", "G", "V", "S", "D"];
@@ -723,6 +723,10 @@ const WGS_EDITOR_SCHEMA = [
     default: DEFAULT_ENTITY, selector: { entity: { domain: "sensor" } } },
   { name: "navigation_path", label: "Plancia da aprire al tocco",
     default: "/stanze-giardino/0", selector: { text: {} } },
+  { name: "accent_style", label: "Stile accenti", default: "classic",
+    selector: { select: { mode: "dropdown", options: [
+      { value: "classic", label: "Classico" },
+      { value: "habix", label: "Habix B" } ] } } },
 ];
 function wgsEditorData(config) {
   const data = { ...(config || {}) };
@@ -804,6 +808,7 @@ class GiardinoSummaryCard extends HTMLElement {
   _render() {
     if (!this._hass) return;
     const st = this._hass.states[this._entity];
+    const habix = this._config.accent_style === "habix";
     let color = "#7d838a", sub = "Non disponibile";
     if (st) {
       const a = st.attributes || {};
@@ -836,11 +841,14 @@ class GiardinoSummaryCard extends HTMLElement {
         color:var(--primary-text-color);font-family:var(--primary-font-family,Arial,sans-serif)}
       .gs-icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;
         font-size:24px;background:transparent;flex:none}
+      /* Habix B (opt-in): stessa impronta 44x44, tile quadrata
+         arrotondata blu sobrio pieno, goccia bianca. */
+      .gs-icon.habix{border-radius:13px;background:#2f5f7f}
       .gs-title{font-weight:700;font-size:14px}
       .gs-sub{font-size:13px;color:var(--secondary-text-color)}
     </style>
     <div class="gs-card" role="button" title="Apri Water & Garden Control">
-      <div class="gs-icon"><svg viewBox="0 0 24 24" width="26" height="26"><path fill="${color}" d="M12 2.7c3.2 4.1 6.5 8.3 6.5 11.8a6.5 6.5 0 1 1-13 0C5.5 11 8.8 6.8 12 2.7z"/></svg></div>
+      <div class="gs-icon${habix ? " habix" : ""}"><svg viewBox="0 0 24 24" width="26" height="26"><path fill="${habix ? "#fff" : color}" d="M12 2.7c3.2 4.1 6.5 8.3 6.5 11.8a6.5 6.5 0 1 1-13 0C5.5 11 8.8 6.8 12 2.7z"/></svg></div>
       <div>
         <div class="gs-title">Irrigazione</div>
         <div class="gs-sub">${esc(sub)}</div>

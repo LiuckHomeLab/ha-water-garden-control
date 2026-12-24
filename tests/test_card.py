@@ -45,3 +45,20 @@ def test_editor_visivi_e_stub():
     assert "{ ...(config || {}) }" in CARD  # chiavi ignote preservate
     assert "delete out[f.name]" in CARD     # vuoti/default rimossi
     assert "water_entity: DEFAULT_WATER_ENTITY" in CARD  # stub principale
+
+
+def test_accent_style_habix_opt_in_solo_riepilogo():
+    # Opt-in solo sulla card riepilogo (Home): editor con selettore
+    # Classico/Habix B, default classic rimosso dalla config pulita.
+    assert CARD.count("accent_style") == 2
+    assert 'name: "accent_style", label: "Stile accenti", default: "classic"' in CARD
+    assert '{ value: "classic", label: "Classico" }' in CARD
+    assert '{ value: "habix", label: "Habix B" }' in CARD
+    # Tile Habix B: stessa impronta 44x44 del classico, quadrata
+    # arrotondata blu sobrio pieno, goccia bianca.
+    assert ".gs-icon{width:44px;height:44px;border-radius:50%" in CARD
+    assert ".gs-icon.habix{border-radius:13px;background:#2f5f7f}" in CARD
+    assert 'class="gs-icon${habix ? " habix" : ""}"' in CARD
+    assert 'fill="${habix ? "#fff" : color}"' in CARD
+    # Senza opzione resta il colore di stato classico.
+    assert 'const habix = this._config.accent_style === "habix";' in CARD
