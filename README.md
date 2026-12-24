@@ -85,7 +85,7 @@ Card compatta per la Home (tocco = apre la plancia indicata):
 type: custom:water-garden-control-summary-card
 entity: sensor.giardino_irrigazione_stato
 navigation_path: /stanze-giardino/0  # opzionale
-# accent_style: habix  # opzionale, tile blu Habix B
+# accent_style: habix  # opzionale, tile Habix B 48×48 con colore per stato
 ```
 
 Gli alias legacy `custom:giardino-card` e `custom:giardino-summary-card`

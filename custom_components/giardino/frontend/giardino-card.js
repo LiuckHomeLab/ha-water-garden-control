@@ -1,6 +1,6 @@
 // Water & Garden Control card — alias legacy custom:giardino-card
 // VERSION deve restare allineata a manifest.json / const.py (cache card).
-const VERSION = "0.2.5";
+const VERSION = "0.2.6";
 const DEFAULT_WATER_ENTITY = "sensor.water_garden_control_status";
 const DEFAULT_ENTITY = "sensor.giardino_irrigazione_stato";
 const DAY_LETTERS = ["L", "M", "M", "G", "V", "S", "D"];
@@ -809,7 +809,9 @@ class GiardinoSummaryCard extends HTMLElement {
     if (!this._hass) return;
     const st = this._hass.states[this._entity];
     const habix = this._config.accent_style === "habix";
-    let color = "#7d838a", sub = "Non disponibile";
+    // color = goccia classica; habixColor = tile Habix B per stato
+    // reale (disattivata/non disponibile neutra di default).
+    let color = "#7d838a", habixColor = "#46545e", sub = "Non disponibile";
     if (st) {
       const a = st.attributes || {};
       const zona = (a.zona_corrente && a.zona_corrente.length)
@@ -818,16 +820,16 @@ class GiardinoSummaryCard extends HTMLElement {
       if (st.state === "Disattivata" || !a.master_enabled) {
         color = "#7d838a"; sub = "Disattivata";
       } else if (st.state === "In corso" || st.state === "In esecuzione") {
-        color = "#34d399";
+        color = "#34d399"; habixColor = "#1f6f63";
         sub = `${zona || "In corso"} • ${a.tempo_rimanente_minuti ?? 0} min rimanenti`;
       } else if (st.state === "In pausa") {
-        color = "#fbbf24";
+        color = "#fbbf24"; habixColor = "#a86a08";
         sub = `In pausa${zona ? " • " + zona : ""}`;
       } else if (st.state === "Posticipata") {
-        color = "#6fa8bb";
+        color = "#6fa8bb"; habixColor = "#2f5f7f";
         sub = `Posticipata • riparte ${fmtNext(a.prossima_irrigazione).toLowerCase()}`;
       } else {
-        color = "#6fa8bb";
+        color = "#6fa8bb"; habixColor = "#2f5f7f";
         sub = a.prossima_irrigazione
           ? `Prossima irrigazione: ${fmtNext(a.prossima_irrigazione).toLowerCase()}`
           : "In attesa";
@@ -841,15 +843,22 @@ class GiardinoSummaryCard extends HTMLElement {
         color:var(--primary-text-color);font-family:var(--primary-font-family,Arial,sans-serif)}
       .gs-icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;
         font-size:24px;background:transparent;flex:none}
-      /* Habix B (opt-in): stessa impronta 44x44, tile quadrata
-         arrotondata blu sobrio pieno, goccia bianca. */
-      .gs-icon.habix{border-radius:13px;background:#2f5f7f}
+      /* Habix B (opt-in): tile 48x48 raggio 14, goccia bianca 28,
+         colore pieno per stato reale; gap/padding allineano la
+         colonna testi alle altre card Home B. Classico invariato. */
+      .gs-card.habix{gap:14px;padding:12px 16px}
+      .gs-icon.habix{width:48px;height:48px;flex:0 0 48px;border-radius:14px}
+      .gs-icon.habix svg{width:28px;height:28px;display:block}
+      .gs-card.habix .gs-texts{min-width:0;flex:1}
+      .gs-card.habix .gs-title{font-weight:750;line-height:1.25}
+      .gs-card.habix .gs-sub{font-size:12.5px;line-height:1.35;margin-top:2px;
+        overflow-wrap:anywhere}
       .gs-title{font-weight:700;font-size:14px}
       .gs-sub{font-size:13px;color:var(--secondary-text-color)}
     </style>
-    <div class="gs-card" role="button" title="Apri Water & Garden Control">
-      <div class="gs-icon${habix ? " habix" : ""}"><svg viewBox="0 0 24 24" width="26" height="26"><path fill="${habix ? "#fff" : color}" d="M12 2.7c3.2 4.1 6.5 8.3 6.5 11.8a6.5 6.5 0 1 1-13 0C5.5 11 8.8 6.8 12 2.7z"/></svg></div>
-      <div>
+    <div class="gs-card${habix ? " habix" : ""}" role="button" title="Apri Water & Garden Control">
+      <div class="gs-icon${habix ? " habix" : ""}"${habix ? ` style="background:${habixColor}"` : ""}><svg viewBox="0 0 24 24" width="26" height="26"><path fill="${habix ? "#fff" : color}" d="M12 2.7c3.2 4.1 6.5 8.3 6.5 11.8a6.5 6.5 0 1 1-13 0C5.5 11 8.8 6.8 12 2.7z"/></svg></div>
+      <div class="gs-texts">
         <div class="gs-title">Irrigazione</div>
         <div class="gs-sub">${esc(sub)}</div>
       </div>

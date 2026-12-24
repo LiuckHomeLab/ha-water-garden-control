@@ -54,11 +54,27 @@ def test_accent_style_habix_opt_in_solo_riepilogo():
     assert 'name: "accent_style", label: "Stile accenti", default: "classic"' in CARD
     assert '{ value: "classic", label: "Classico" }' in CARD
     assert '{ value: "habix", label: "Habix B" }' in CARD
-    # Tile Habix B: stessa impronta 44x44 del classico, quadrata
-    # arrotondata blu sobrio pieno, goccia bianca.
+    # Classico invariato: icona 44x44 tonda, goccia 26 col colore
+    # di stato classico, nessuna tile.
     assert ".gs-icon{width:44px;height:44px;border-radius:50%" in CARD
-    assert ".gs-icon.habix{border-radius:13px;background:#2f5f7f}" in CARD
-    assert 'class="gs-icon${habix ? " habix" : ""}"' in CARD
+    assert 'width="26" height="26"' in CARD
     assert 'fill="${habix ? "#fff" : color}"' in CARD
-    # Senza opzione resta il colore di stato classico.
     assert 'const habix = this._config.accent_style === "habix";' in CARD
+    # Habix B: tile 48x48 raggio 14, goccia bianca 28, gap/padding
+    # che allineano la colonna testi alle altre card Home B.
+    assert ".gs-card.habix{gap:14px;padding:12px 16px}" in CARD
+    assert (".gs-icon.habix{width:48px;height:48px;flex:0 0 48px;"
+            "border-radius:14px}") in CARD
+    assert ".gs-icon.habix svg{width:28px;height:28px" in CARD
+    assert ".gs-card.habix .gs-texts{min-width:0;flex:1}" in CARD
+    assert 'class="gs-card${habix ? " habix" : ""}"' in CARD
+    assert 'class="gs-icon${habix ? " habix" : ""}"' in CARD
+    # Colore tile per stato reale: disattivata/non disponibile
+    # neutra, attiva verde (zona/minuti nel testo), pausa ambra,
+    # posticipata/pronta blu sobrio.
+    assert 'habixColor = "#46545e", sub = "Non disponibile"' in CARD
+    assert 'habixColor = "#1f6f63"' in CARD
+    assert "min rimanenti" in CARD
+    assert 'habixColor = "#a86a08"' in CARD
+    assert CARD.count('habixColor = "#2f5f7f"') == 2
+    assert 'style="background:${habixColor}"' in CARD
