@@ -85,8 +85,20 @@ Card compatta per la Home (tocco = apre la plancia indicata):
 type: custom:water-garden-control-summary-card
 entity: sensor.giardino_irrigazione_stato
 navigation_path: /stanze-giardino/0  # opzionale
-# accent_style: habix  # opzionale, tile Habix B 48×48 con colore per stato
+# accent_style: auto  # opzionale, vedi sotto (default: auto)
 ```
+
+**Stile accenti** (`accent_style`, solo card riepilogo): di default
+`auto` segue il tema Home Assistant — con i temi **Habix Neutra** (A,
+tile neutra 48×48 con goccia chiara) e **Habix Colorata** (B, tile
+48×48 colorata per stato: disattivata, attiva, pausa, posticipata/
+pronta) la card si adatta da sola, tramite la variabile CSS del tema
+`--habix-accent-style` o, in sua assenza, dal nome del tema attivo.
+Senza un tema Habix resta lo stile classico. Override esplicito nella
+card (vince sempre sul tema): `neutra`, `colorata`, `classic`; il
+vecchio valore `habix` resta valido e equivale a `colorata`. Si imposta
+anche dall'editor visivo: *Automatico (tema) / Neutra / Colorata /
+Classico*.
 
 Gli alias legacy `custom:giardino-card` e `custom:giardino-summary-card`
 restano validi nelle dashboard esistenti ma non compaiono nel selettore,

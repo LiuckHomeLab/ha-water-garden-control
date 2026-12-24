@@ -47,34 +47,64 @@ def test_editor_visivi_e_stub():
     assert "water_entity: DEFAULT_WATER_ENTITY" in CARD  # stub principale
 
 
-def test_accent_style_habix_opt_in_solo_riepilogo():
-    # Opt-in solo sulla card riepilogo (Home): editor con selettore
-    # Classico/Habix B, default classic rimosso dalla config pulita.
-    assert CARD.count("accent_style") == 2
-    assert 'name: "accent_style", label: "Stile accenti", default: "classic"' in CARD
+def test_accent_style_editor_e_retrocompatibilita():
+    # Editor card riepilogo: Automatico (tema, default rimosso dalla
+    # config pulita = assente) / Neutra / Colorata / Classico.
+    assert ('name: "accent_style", label: "Stile accenti", '
+            'default: "auto"') in CARD
+    assert '{ value: "auto", label: "Automatico (tema)" }' in CARD
+    assert '{ value: "neutra", label: "Neutra" }' in CARD
+    assert '{ value: "colorata", label: "Colorata" }' in CARD
     assert '{ value: "classic", label: "Classico" }' in CARD
-    assert '{ value: "habix", label: "Habix B" }' in CARD
+    # Retrocompatibilita': YAML esistente "habix" resta Colorata (B) in
+    # render e nell'editor si mostra/salva come "colorata".
+    assert 'if (v === "habix" || v === "colorata") return "colorata";' in CARD
+    assert 'if (data.accent_style === "habix")' \
+        ' data.accent_style = "colorata";' in CARD
+
+
+def test_accent_style_risoluzione_tema():
+    # Esplicito vince; assente/"auto" segue --habix-accent-style via
+    # getComputedStyle(host), fallback nome tema; altrimenti classico.
+    assert "function wgResolveAccentStyle(config, host, hass)" in CARD
+    assert "if (explicit) return explicit;" in CARD
+    assert 'getComputedStyle(host).getPropertyValue(' \
+        '"--habix-accent-style")' in CARD
+    assert "hass.themes.theme" in CARD
+    assert 'theme.includes("habix") && theme.includes("neutra")' in CARD
+    assert 'theme.includes("habix") && theme.includes("colorata")' in CARD
+    assert 'return "classic";  // valore sconosciuto' in CARD
+    assert ("const accentStyle = wgResolveAccentStyle(" in CARD
+            and "this._config, this, this._hass" in CARD)
+    assert 'const habix = accentStyle !== "classic";' in CARD
+    assert 'const neutra = accentStyle === "neutra";' in CARD
+
+
+def test_accent_style_tile_neutra_colorata_classico():
     # Classico invariato: icona 44x44 tonda, goccia 26 col colore
     # di stato classico, nessuna tile.
     assert ".gs-icon{width:44px;height:44px;border-radius:50%" in CARD
     assert 'width="26" height="26"' in CARD
-    assert 'fill="${habix ? "#fff" : color}"' in CARD
-    assert 'const habix = this._config.accent_style === "habix";' in CARD
-    # Habix B: tile 48x48 raggio 14, goccia bianca 28, gap/padding
-    # che allineano la colonna testi alle altre card Home B.
+    assert 'fill="${habix ? (neutra ? "#d7dade" : "#fff") : color}"' in CARD
+    # Habix A/B: tile 48x48 raggio 14, goccia 28, gap/padding che
+    # allineano la colonna testi alle altre card Home.
     assert ".gs-card.habix{gap:14px;padding:12px 16px}" in CARD
     assert (".gs-icon.habix{width:48px;height:48px;flex:0 0 48px;"
             "border-radius:14px}") in CARD
     assert ".gs-icon.habix svg{width:28px;height:28px" in CARD
     assert ".gs-card.habix .gs-texts{min-width:0;flex:1}" in CARD
-    assert 'class="gs-card${habix ? " habix" : ""}"' in CARD
-    assert 'class="gs-icon${habix ? " habix" : ""}"' in CARD
-    # Colore tile per stato reale: disattivata/non disponibile
-    # neutra, attiva verde (zona/minuti nel testo), pausa ambra,
-    # posticipata/pronta blu sobrio.
+    assert 'class="gs-card${habix ? " habix " + accentStyle : ""}"' in CARD
+    assert 'class="gs-icon${habix ? " habix " + accentStyle : ""}"' in CARD
+    # Neutra (A): tile #232527 (o variabile tema), goccia chiara,
+    # testo stato leggibile.
+    assert "var(--habix-tile-background,#232527)" in CARD
+    assert 'neutra ? "#d7dade" : "#fff"' in CARD
+    assert "color:var(--secondary-text-color,#a8adb3)" in CARD
+    # Colorata (B): colore tile per stato reale, disattivata/non
+    # disponibile neutra, attiva verde (zona/minuti nel testo), pausa
+    # ambra, posticipata/pronta blu sobrio.
     assert 'habixColor = "#46545e", sub = "Non disponibile"' in CARD
     assert 'habixColor = "#1f6f63"' in CARD
     assert "min rimanenti" in CARD
     assert 'habixColor = "#a86a08"' in CARD
     assert CARD.count('habixColor = "#2f5f7f"') == 2
-    assert 'style="background:${habixColor}"' in CARD

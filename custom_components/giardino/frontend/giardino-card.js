@@ -1,6 +1,6 @@
 // Water & Garden Control card — alias legacy custom:giardino-card
 // VERSION deve restare allineata a manifest.json / const.py (cache card).
-const VERSION = "0.2.6";
+const VERSION = "0.2.7";
 const DEFAULT_WATER_ENTITY = "sensor.water_garden_control_status";
 const DEFAULT_ENTITY = "sensor.giardino_irrigazione_stato";
 const DAY_LETTERS = ["L", "M", "M", "G", "V", "S", "D"];
@@ -723,13 +723,18 @@ const WGS_EDITOR_SCHEMA = [
     default: DEFAULT_ENTITY, selector: { entity: { domain: "sensor" } } },
   { name: "navigation_path", label: "Plancia da aprire al tocco",
     default: "/stanze-giardino/0", selector: { text: {} } },
-  { name: "accent_style", label: "Stile accenti", default: "classic",
+  { name: "accent_style", label: "Stile accenti", default: "auto",
     selector: { select: { mode: "dropdown", options: [
-      { value: "classic", label: "Classico" },
-      { value: "habix", label: "Habix B" } ] } } },
+      { value: "auto", label: "Automatico (tema)" },
+      { value: "neutra", label: "Neutra" },
+      { value: "colorata", label: "Colorata" },
+      { value: "classic", label: "Classico" } ] } } },
 ];
 function wgsEditorData(config) {
   const data = { ...(config || {}) };
+  // Retrocompatibilita': il vecchio valore "habix" e' la Colorata (B);
+  // nell'editor si mostra come tale e al salvataggio diventa "colorata".
+  if (data.accent_style === "habix") data.accent_style = "colorata";
   for (const f of WGS_EDITOR_SCHEMA)
     if (data[f.name] === undefined && f.default !== undefined)
       data[f.name] = f.default;
@@ -789,6 +794,43 @@ class WaterGardenControlCard extends GiardinoCard {}
 if (!customElements.get("water-garden-control-card"))
   customElements.define("water-garden-control-card", WaterGardenControlCard);
 
+// Risoluzione stile accenti della card riepilogo:
+// - accent_style esplicito vince sempre: "habix"/"colorata" = Habix
+//   Colorata (B, tile colorata per stato), "neutra" = Habix Neutra (A,
+//   tile neutra), "classic" = classico;
+// - assente o "auto": segue il tema HA, prima la variabile CSS
+//   --habix-accent-style (neutra/colorata) letta sull'host, poi il nome
+//   del tema attivo (hass.themes.theme, es. "Habix Neutra");
+// - nessun tema Habix (o valore sconosciuto): classico invariato.
+function wgNormalizeAccentStyle(value) {
+  const v = String(value ?? "").trim().toLowerCase()
+    .replace(/^["']|["']$/g, "");
+  if (v === "habix" || v === "colorata") return "colorata";
+  if (v === "neutra") return "neutra";
+  if (v === "classic") return "classic";
+  return null;
+}
+function wgResolveAccentStyle(config, host, hass) {
+  const raw = config ? config.accent_style : undefined;
+  const explicit = wgNormalizeAccentStyle(raw);
+  if (explicit) return explicit;
+  if (raw !== undefined && raw !== null &&
+      String(raw).trim().toLowerCase() !== "" &&
+      String(raw).trim().toLowerCase() !== "auto")
+    return "classic";  // valore sconosciuto: come prima, classico
+  try {
+    const fromTheme = wgNormalizeAccentStyle(
+      getComputedStyle(host).getPropertyValue("--habix-accent-style"));
+    if (fromTheme) return fromTheme;
+  } catch (e) { /* host non ancora nel DOM: si passa al nome tema */ }
+  const theme = String((hass && hass.themes && hass.themes.theme) || "")
+    .toLowerCase();
+  if (theme.includes("habix") && theme.includes("neutra")) return "neutra";
+  if (theme.includes("habix") && theme.includes("colorata"))
+    return "colorata";
+  return "classic";
+}
+
 class GiardinoSummaryCard extends HTMLElement {
   setConfig(config) {
     this._config = config || {};
@@ -808,9 +850,13 @@ class GiardinoSummaryCard extends HTMLElement {
   _render() {
     if (!this._hass) return;
     const st = this._hass.states[this._entity];
-    const habix = this._config.accent_style === "habix";
-    // color = goccia classica; habixColor = tile Habix B per stato
-    // reale (disattivata/non disponibile neutra di default).
+    const accentStyle = wgResolveAccentStyle(
+      this._config, this, this._hass);
+    const habix = accentStyle !== "classic";
+    const neutra = accentStyle === "neutra";
+    // color = goccia classica; habixColor = tile Habix Colorata (B)
+    // per stato reale (disattivata/non disponibile neutra di default).
+    // Habix Neutra (A): tile neutra fissa, goccia chiara, stato nel testo.
     let color = "#7d838a", habixColor = "#46545e", sub = "Non disponibile";
     if (st) {
       const a = st.attributes || {};
@@ -843,21 +889,23 @@ class GiardinoSummaryCard extends HTMLElement {
         color:var(--primary-text-color);font-family:var(--primary-font-family,Arial,sans-serif)}
       .gs-icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;
         font-size:24px;background:transparent;flex:none}
-      /* Habix B (opt-in): tile 48x48 raggio 14, goccia bianca 28,
-         colore pieno per stato reale; gap/padding allineano la
-         colonna testi alle altre card Home B. Classico invariato. */
+      /* Habix A/B: tile 48x48 raggio 14, goccia 28; Colorata (B)
+         colore pieno per stato reale, Neutra (A) tile #232527 (o
+         variabile tema --habix-tile-background) e goccia chiara.
+         Gap/padding allineano la colonna testi alle altre card Home.
+         Classico invariato. */
       .gs-card.habix{gap:14px;padding:12px 16px}
       .gs-icon.habix{width:48px;height:48px;flex:0 0 48px;border-radius:14px}
       .gs-icon.habix svg{width:28px;height:28px;display:block}
       .gs-card.habix .gs-texts{min-width:0;flex:1}
       .gs-card.habix .gs-title{font-weight:750;line-height:1.25}
       .gs-card.habix .gs-sub{font-size:12.5px;line-height:1.35;margin-top:2px;
-        overflow-wrap:anywhere}
+        overflow-wrap:anywhere;color:var(--secondary-text-color,#a8adb3)}
       .gs-title{font-weight:700;font-size:14px}
       .gs-sub{font-size:13px;color:var(--secondary-text-color)}
     </style>
-    <div class="gs-card${habix ? " habix" : ""}" role="button" title="Apri Water & Garden Control">
-      <div class="gs-icon${habix ? " habix" : ""}"${habix ? ` style="background:${habixColor}"` : ""}><svg viewBox="0 0 24 24" width="26" height="26"><path fill="${habix ? "#fff" : color}" d="M12 2.7c3.2 4.1 6.5 8.3 6.5 11.8a6.5 6.5 0 1 1-13 0C5.5 11 8.8 6.8 12 2.7z"/></svg></div>
+    <div class="gs-card${habix ? " habix " + accentStyle : ""}" role="button" title="Apri Water & Garden Control">
+      <div class="gs-icon${habix ? " habix " + accentStyle : ""}"${habix ? ` style="background:${neutra ? "var(--habix-tile-background,#232527)" : habixColor}"` : ""}><svg viewBox="0 0 24 24" width="26" height="26"><path fill="${habix ? (neutra ? "#d7dade" : "#fff") : color}" d="M12 2.7c3.2 4.1 6.5 8.3 6.5 11.8a6.5 6.5 0 1 1-13 0C5.5 11 8.8 6.8 12 2.7z"/></svg></div>
       <div class="gs-texts">
         <div class="gs-title">Irrigazione</div>
         <div class="gs-sub">${esc(sub)}</div>
