@@ -55,6 +55,7 @@ def test_accent_style_editor_e_retrocompatibilita():
     assert '{ value: "auto", label: "Automatico (tema)" }' in CARD
     assert '{ value: "neutra", label: "Neutra" }' in CARD
     assert '{ value: "colorata", label: "Colorata" }' in CARD
+    assert '{ value: "originale", label: "Originale" }' in CARD
     assert '{ value: "classic", label: "Classico" }' in CARD
     # Retrocompatibilita': YAML esistente "habix" resta Colorata (B) in
     # render e nell'editor si mostra/salva come "colorata".
@@ -73,10 +74,12 @@ def test_accent_style_risoluzione_tema():
     assert "hass.themes.theme" in CARD
     assert 'theme.includes("habix") && theme.includes("neutra")' in CARD
     assert 'theme.includes("habix") && theme.includes("colorata")' in CARD
+    assert 'theme.includes("habix") && theme.includes("original")' in CARD
+    assert 'v === "originale" || v === "original"' in CARD
     assert 'return "classic";  // valore sconosciuto' in CARD
     assert ("const accentStyle = wgResolveAccentStyle(" in CARD
             and "this._config, this, this._hass" in CARD)
-    assert 'const habix = accentStyle !== "classic";' in CARD
+    assert 'const habix = accentStyle === "neutra" || accentStyle === "colorata";' in CARD
     assert 'const neutra = accentStyle === "neutra";' in CARD
 
 

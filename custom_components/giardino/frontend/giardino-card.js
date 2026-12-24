@@ -1,6 +1,6 @@
 // Water & Garden Control card — alias legacy custom:giardino-card
 // VERSION deve restare allineata a manifest.json / const.py (cache card).
-const VERSION = "0.2.7";
+const VERSION = "0.2.8";
 const DEFAULT_WATER_ENTITY = "sensor.water_garden_control_status";
 const DEFAULT_ENTITY = "sensor.giardino_irrigazione_stato";
 const DAY_LETTERS = ["L", "M", "M", "G", "V", "S", "D"];
@@ -728,6 +728,7 @@ const WGS_EDITOR_SCHEMA = [
       { value: "auto", label: "Automatico (tema)" },
       { value: "neutra", label: "Neutra" },
       { value: "colorata", label: "Colorata" },
+      { value: "originale", label: "Originale" },
       { value: "classic", label: "Classico" } ] } } },
 ];
 function wgsEditorData(config) {
@@ -796,10 +797,10 @@ if (!customElements.get("water-garden-control-card"))
 
 // Risoluzione stile accenti della card riepilogo:
 // - accent_style esplicito vince sempre: "habix"/"colorata" = Habix
-//   Colorata (B, tile colorata per stato), "neutra" = Habix Neutra (A,
-//   tile neutra), "classic" = classico;
+//   Colorata (B), "neutra" = Habix Neutra (A), "originale"/"classic"
+//   = aspetto originale classico;
 // - assente o "auto": segue il tema HA, prima la variabile CSS
-//   --habix-accent-style (neutra/colorata) letta sull'host, poi il nome
+//   --habix-accent-style (neutra/colorata/originale), poi il nome
 //   del tema attivo (hass.themes.theme, es. "Habix Neutra");
 // - nessun tema Habix (o valore sconosciuto): classico invariato.
 function wgNormalizeAccentStyle(value) {
@@ -807,6 +808,7 @@ function wgNormalizeAccentStyle(value) {
     .replace(/^["']|["']$/g, "");
   if (v === "habix" || v === "colorata") return "colorata";
   if (v === "neutra") return "neutra";
+  if (v === "originale" || v === "original") return "originale";
   if (v === "classic") return "classic";
   return null;
 }
@@ -828,6 +830,8 @@ function wgResolveAccentStyle(config, host, hass) {
   if (theme.includes("habix") && theme.includes("neutra")) return "neutra";
   if (theme.includes("habix") && theme.includes("colorata"))
     return "colorata";
+  if (theme.includes("habix") && theme.includes("original"))
+    return "originale";
   return "classic";
 }
 
@@ -852,7 +856,7 @@ class GiardinoSummaryCard extends HTMLElement {
     const st = this._hass.states[this._entity];
     const accentStyle = wgResolveAccentStyle(
       this._config, this, this._hass);
-    const habix = accentStyle !== "classic";
+    const habix = accentStyle === "neutra" || accentStyle === "colorata";
     const neutra = accentStyle === "neutra";
     // color = goccia classica; habixColor = tile Habix Colorata (B)
     // per stato reale (disattivata/non disponibile neutra di default).
